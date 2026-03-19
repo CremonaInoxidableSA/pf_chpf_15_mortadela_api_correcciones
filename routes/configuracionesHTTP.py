@@ -11,6 +11,7 @@ from services.configService import (
     tomarDatosNiveles,
     resetDatosNiveles,
 )
+from services.opcClient import obtener_datos_correcciones
 
 RouterConfiguraciones = APIRouter(
     prefix="/configuraciones",
@@ -18,29 +19,40 @@ RouterConfiguraciones = APIRouter(
 )
 
 class POSTDatosTorre(BaseModel):
-    id:            int
-    hBastidor:     Optional[int] = None
-    hAjuste:       Optional[int] = None
-    hAjusteN1:     Optional[int] = None
-    DisteNivel:    Optional[int] = None
-    ActualizarTAG: Optional[str] = None
-    id_recetario:  Optional[int] = None
-
+    id_torre:            int
+    correccion_busqueda:     Optional[int] = None
+    correccion_guardado:     Optional[int] = None
+    actualizar_tag: Optional[str] = None
 
 class POSTDatosNiveles(BaseModel):
-    id:            int
-    tipo:          int
-    Correccion1:   Optional[int] = None
-    Correccion2:   Optional[int] = None
-    Correccion3:   Optional[int] = None
-    Correccion4:   Optional[int] = None
-    Correccion5:   Optional[int] = None
-    Correccion6:   Optional[int] = None
-    Correccion7:   Optional[int] = None
-    Correccion8:   Optional[int] = None
-    Correccion9:   Optional[int] = None
-    Correccion10:  Optional[int] = None
-    Correccion11:  Optional[int] = None
+    id_torre:      int
+    tipo:          str
+    correccion1:   Optional[int] = None
+    correccion2:   Optional[int] = None
+    correccion3:   Optional[int] = None
+    correccion4:   Optional[int] = None
+    correccion5:   Optional[int] = None
+    correccion6:   Optional[int] = None
+    correccion7:   Optional[int] = None
+    correccion8:   Optional[int] = None
+    correccion9:   Optional[int] = None
+    correccion10:  Optional[int] = None
+    correccion11:  Optional[int] = None
+    correccion12:  Optional[int] = None
+
+
+# ─────────────────────────────────────────────────────────────
+#  GET  /configuraciones/datos-opc-correcciones
+# ─────────────────────────────────────────────────────────────
+
+@RouterConfiguraciones.get("/datos-opc-correcciones", summary="Datos de correcciones en tiempo real (OPC)")
+async def get_datos_opc_correcciones():
+    """
+    Retorna los últimos valores de correcciones recibidos
+    desde la API OPC vía WebSocket.
+    """
+    datos = await obtener_datos_correcciones()
+    return {"correcciones": datos}
 
 
 # ─────────────────────────────────────────────────────────────
@@ -103,7 +115,7 @@ def get_niveles_torre(
     **Respuesta:**
     ```json
     {
-      "torre": { "id": "TORRE_001", "hBastidor": 1800, ... },
+        "torre": { "id": "TORRE_001", "correccion_busqueda": 1800, "correccion_guardado": 350, ... },
       "configuraciones": [ { "id": 1, "tipo": "HN", "valor": 350 } ]
     }
     ```

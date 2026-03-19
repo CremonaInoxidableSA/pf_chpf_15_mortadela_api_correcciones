@@ -90,7 +90,7 @@ def obtenerTorre(id_torre: int) -> dict:
     with _get_cursor() as (_, cursor):
         cursor.execute(
             """
-            SELECT id_torre, nombre_torre, ajuste_altura, delta_niveles, altura_n1, bastidor_altura, ajuste_altura_n1 FROM torres WHERE id_torre = %s
+            SELECT id_torre, nombre_torre, correccion_busqueda, correccion_guardado FROM torres WHERE id_torre = %s
             """,
             (id_torre,),
         )
@@ -115,7 +115,7 @@ def tomarDatosTorre(datos: dict) -> dict:
     """
     Actualiza los campos de una torre.
     """
-    id_torre = datos["id"]
+    id_torre = datos["id_torre"]
 
     with _get_cursor() as (_, cursor):
         cursor.execute(
@@ -125,14 +125,9 @@ def tomarDatosTorre(datos: dict) -> dict:
         torre = cursor.fetchone()
         _row_or_404(torre, f"Torre {id_torre} no encontrada.")
 
-        # CAMBIAR ACA: mapear los campos del payload a las columnas reales de `torres`.
-        # Actualmente torres tiene: h_busqueda, h_guardado, niveles_torre, moldes_nivel.
-        # Ajustar el dict `campos` con los nombres de columna correctos.
         campos = {
-            "h_busqueda":    datos.get("hBastidor"),   # CAMBIAR ACA si no corresponde
-            "h_guardado":    datos.get("hAjuste"),     # CAMBIAR ACA si no corresponde
-            "niveles_torre": datos.get("hAjusteN1"),  # CAMBIAR ACA si no corresponde
-            "moldes_nivel":  datos.get("DisteNivel"),  # CAMBIAR ACA si no corresponde
+            "correccion_busqueda":    datos.get("correccion_busqueda"),
+            "correccion_guardado":    datos.get("correccion_guardado"),
         }
         actualizables = {k: v for k, v in campos.items() if v not in [None, ""]}
 
@@ -144,8 +139,8 @@ def tomarDatosTorre(datos: dict) -> dict:
                 valores,
             )
 
-        # Nombre de torre (ActualizarTAG → nombre_torre)
-        nuevo_nombre = datos.get("ActualizarTAG")
+        # Nombre de torre (actualizar_tag → nombre_torre)
+        nuevo_nombre = datos.get("actualizar_tag")
         if nuevo_nombre not in [None, ""]:
             cursor.execute(
                 "UPDATE torres SET nombre_torre = %s WHERE id_torre = %s",
@@ -155,12 +150,10 @@ def tomarDatosTorre(datos: dict) -> dict:
         # Leer el registro actualizado
         cursor.execute(
             """
-            SELECT id_torre    AS id,
-                   nombre_torre AS nombre,
-                   h_busqueda,
-                   h_guardado,
-                   niveles_torre,
-                   moldes_nivel
+            SELECT id_torre,
+                   nombre_torre,
+                   correccion_busqueda,
+                   correccion_guardado
             FROM torres WHERE id_torre = %s
             """,
             (id_torre,),
@@ -177,13 +170,13 @@ def tomarDatosNiveles(datos: dict) -> dict:
     Actualiza el campo `valor` en correccionesniveles para
     cada corrección enviada (solo las no nulas/vacías).
     """
-    id_torre = datos["id"]
+    id_torre = datos["id_torre"]
     tipo     = datos["tipo"]
 
     with _get_cursor() as (_, cursor):
         cursor.execute(
             """
-            SELECT id_correccion AS id
+            SELECT id_correccion
             FROM correccionesniveles
             WHERE id_torre = %s AND tipo = %s
             ORDER BY id_correccion
@@ -202,8 +195,8 @@ def tomarDatosNiveles(datos: dict) -> dict:
         _row_or_404(cursor.fetchone(), f"Torre {id_torre} no encontrada.")
 
         correcciones = {
-            f"Correccion{i}": datos.get(f"Correccion{i}")
-            for i in range(1, 12)
+            f"correccion{i}": datos.get(f"correccion{i}")
+            for i in range(1, 13)
         }
         procesadas = {k: v for k, v in correcciones.items() if v not in [None, ""]}
 
@@ -211,14 +204,14 @@ def tomarDatosNiveles(datos: dict) -> dict:
             return {"message": "No se procesaron correcciones válidas"}
 
         for i, config in enumerate(configuraciones, start=1):
-            valor = correcciones.get(f"Correccion{i}")
+            valor = correcciones.get(f"correccion{i}")
             if valor not in [None, ""]:
                 cursor.execute(
                     "UPDATE correccionesniveles SET valor = %s WHERE id_correccion = %s",
-                    (valor, config["id"]),
+                    (valor, config["id_correccion"]),
                 )
 
-    result_ids = [c["id"] for c in configuraciones]
+    result_ids = [c["id_correccion"] for c in configuraciones]
     return {"id": id_torre, "tipo": tipo, "ids": result_ids, **procesadas}
 
 
@@ -230,7 +223,7 @@ def resetDatosNiveles(datos: dict) -> dict:
     """
     Resetea a 0 las correcciones cuyo valor enviado sea exactamente 0.
     """
-    id_torre = datos["id"]
+    id_torre = datos["id_torre"]
     tipo     = datos["tipo"]
 
     with _get_cursor() as (_, cursor):
@@ -255,8 +248,8 @@ def resetDatosNiveles(datos: dict) -> dict:
         _row_or_404(cursor.fetchone(), f"Torre {id_torre} no encontrada.")
 
         correcciones = {
-            f"Correccion{i}": datos.get(f"Correccion{i}")
-            for i in range(1, 12)
+            f"correccion{i}": datos.get(f"correccion{i}")
+            for i in range(1, 13)
         }
         a_resetear = {k: v for k, v in correcciones.items() if v == 0}
 
@@ -264,11 +257,11 @@ def resetDatosNiveles(datos: dict) -> dict:
             return {"message": "No se recibió ninguna corrección para resetear"}
 
         for i, config in enumerate(configuraciones, start=1):
-            if f"Correccion{i}" in a_resetear:
+            if f"correccion{i}" in a_resetear:
                 cursor.execute(
                     "UPDATE correccionesniveles SET valor = 0 WHERE id_correccion = %s",
-                    (config["id"],),
+                    (config["id_correccion"],),
                 )
 
-    result_ids = [c["id"] for c in configuraciones]
+    result_ids = [c["id_correccion"] for c in configuraciones]
     return {"id": id_torre, "tipo": tipo, "ids": result_ids, **a_resetear}
